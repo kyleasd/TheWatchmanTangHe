@@ -75,22 +75,29 @@ def bres(x0, y0, x1, y1):
     return pts
 
 
-def build(glyph_path, out_name, outline=None):
+def paper_plate():
+    """纸底：62 圆角方块填纸色，透明背景。通用素材。"""
     img = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
     px = img.load()
     mask = rounded_mask(TILE, R)
-
-    # 1. 格内纸底
     for y in range(TILE):
         for x in range(TILE):
             if mask[y][x]:
                 px[M + x, M + y] = PAPER + (255,)
+    return img
 
-    # 2. 格口 1px
+
+def mi_grid_layer():
+    """米字格：格口 + 米字线，透明背景。通用素材，不画纸底、不带血条。"""
+    img = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    px = img.load()
+    mask = rounded_mask(TILE, R)
+
+    # 格口 1px
     for x, y in outline_pts(mask, TILE):
         px[M + x, M + y] = FRAME + (255,)
 
-    # 3. 米字 1px
+    # 米字 1px
     lo, hi = 1, TILE - 2
     mid = TILE // 2
     for pts in (
@@ -102,8 +109,13 @@ def build(glyph_path, out_name, outline=None):
         for x, y in pts:
             if mask[y][x]:
                 px[M + x, M + y] = GUIDE + (255,)
+    return img
 
-    # 4. 字
+
+def glyph_layer(glyph_path, outline=None):
+    """文字层：字 + 白描边，透明背景。动画只动这一层。"""
+    img = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    px = img.load()
     g = Image.open(glyph_path).convert("RGBA")
     g = g.crop(g.getbbox())
     gw, gh = g.size
@@ -114,7 +126,7 @@ def build(glyph_path, out_name, outline=None):
     def ink(x, y):
         return 0 <= x < gw and 0 <= y < gh and gp[x, y][3] > 128
 
-    # 5. 描边（8 邻域外扩 1px）
+    # 描边（8 邻域外扩 1px）
     if outline:
         for y in range(-1, gh + 1):
             for x in range(-1, gw + 1):
@@ -131,7 +143,16 @@ def build(glyph_path, out_name, outline=None):
                         px[cx, cy] = outline + (255,)
 
     img.alpha_composite(g, (gx, gy))
-    print(f"{out_name}: 字 {gw}x{gh} @ ({gx},{gy})，描边 {outline}")
+    return img, (gw, gh, gx, gy)
+
+
+def build(glyph_path, out_name, outline=None):
+    """合成图：纸底 + 米字格 + 文字，留档 / 单图用途。"""
+    img = paper_plate()
+    img.alpha_composite(mi_grid_layer())
+    layer, meta = glyph_layer(glyph_path, outline)
+    img.alpha_composite(layer)
+    print(f"{out_name}: 字 {meta[0]}x{meta[1]} @ ({meta[2]},{meta[3]})，描边 {outline}")
     img.save(os.path.join(OUT, out_name + ".png"))
     return img
 
@@ -161,13 +182,72 @@ def dump(img, title=""):
         print("".join(row))
 
 
+def add_outline(img, color):
+    px = img.load()
+    edge = []
+    for y in range(CANVAS):
+        for x in range(CANVAS):
+            if px[x, y][3] > 0:
+                continue
+            hit = False
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < CANVAS and 0 <= ny < CANVAS and px[nx, ny][3] > 128:
+                        hit = True
+            if hit:
+                edge.append((x, y))
+    for x, y in edge:
+        px[x, y] = color + (255,)
+    return img
+
+
+def split_tile(body_path, weapon_path):
+    """字身与兵器同画布、同偏移；白描边只加在字身上（兵器是独立层）。"""
+    body = Image.open(body_path).convert("RGBA")
+    weapon = Image.open(weapon_path).convert("RGBA")
+    comp = Image.alpha_composite(body, weapon)
+    bb = comp.getbbox()
+    w, h = bb[2] - bb[0], bb[3] - bb[1]
+    ox = (CANVAS - w) // 2 - bb[0]
+    oy = (CANVAS - h) // 2 - bb[1]
+    out_body = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    out_body.alpha_composite(body, (ox, oy))
+    out_weapon = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
+    out_weapon.alpha_composite(weapon, (ox, oy))
+    add_outline(out_body, WHITE)
+    return out_body, out_weapon
+
+
 WHITE = (255, 255, 255)
 
+# 守方六字：文字层逐字出；兵 / 弓 拆成字身 + 兵器
+GLYPHS = ["bing", "min", "gong", "nu", "shi", "jiang"]
+SPLIT = {"bing", "gong"}
+
 if __name__ == "__main__":
-    # 定稿：1 px 纯白描边
     bing = build(os.path.join(ART, "px", "bing.png"), "tile_bing", WHITE)
     dump(bing, "tile_bing")
     build(os.path.join(ART, "px", "qiu.png"), "tile_qiu", WHITE)
+
+    # 通用素材：纸底 / 米字格 / 文字层，三者独立
+    paper_plate().save(os.path.join(OUT, "tile_paper.png"))
+    print("tile_paper.png: 纸底（通用）")
+    mi_grid_layer().save(os.path.join(OUT, "mi_grid.png"))
+    print("mi_grid.png: 格口 + 米字（通用，无纸底、无血条）")
+
+    for gname in GLYPHS:
+        if gname in SPLIT:
+            body, weapon = split_tile(
+                os.path.join(ART, "px", gname + "_body.png"),
+                os.path.join(ART, "px", gname + "_weapon.png"))
+            body.save(os.path.join(OUT, gname + "_glyph.png"))
+            weapon.save(os.path.join(OUT, gname + "_weapon.png"))
+            print(f"{gname}_glyph.png + {gname}_weapon.png: 字身 / 兵器拆层")
+        else:
+            layer, meta = glyph_layer(os.path.join(ART, "px", gname + ".png"), WHITE)
+            layer.save(os.path.join(OUT, gname + "_glyph.png"))
+            print(f"{gname}_glyph.png: 字 {meta[0]}x{meta[1]} @ ({meta[2]},{meta[3]})，白描边")
 
     # 留档：其他描边方案
     build(os.path.join(ART, "px", "bing.png"), "tile_bing_plain", None)

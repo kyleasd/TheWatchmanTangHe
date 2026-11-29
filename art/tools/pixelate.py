@@ -1,5 +1,5 @@
 import os
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\", "/") + "/"
 OUT = os.path.join(ART, "px")
@@ -11,6 +11,16 @@ FONT = r"C:\Windows\Fonts\simhei.ttf"   # 黑体：横竖齐宽，缩到 44 还�
 CANVAS = (48, 56)
 MAXW, MAXH = 44, 44
 BASELINE = 47
+
+# 守方六字（民 / 兵 / 弓 / 弩 / 士 / 将）
+CHARS = [
+    ("bing", "兵"),
+    ("min", "民"),
+    ("gong", "弓"),
+    ("nu", "弩"),
+    ("shi", "士"),
+    ("jiang", "将"),
+]
 
 
 def render(ch, size):
@@ -138,18 +148,64 @@ def dump(im, title=""):
         print("".join("#" if px[x, y] >= 128 else "." for x in range(w)))
 
 
-if __name__ == "__main__":
-    size, g = pick("兵")
+def pad(im, w, h):
+    out = Image.new("L", (w, h), 0)
+    out.paste(im, (0, 0))
+    return out
+
+
+def weapon_parts(name, g):
+    """兵：右腿（捺）拆成矛；弓：中横上叠一支箭。返回 (body, weapon, composite)。"""
+    if name == "bing":
+        body = g.copy()
+        d = ImageDraw.Draw(body)
+        d.rectangle((26, 30, 47, 45), fill=0)
+        body = pad(body, 48, 46)
+        weapon = Image.new("L", (48, 46), 0)
+        d = ImageDraw.Draw(weapon)
+        d.line((30, 27, 36, 36), fill=255, width=3)
+        d.polygon([(34, 33), (47, 42), (36, 44)], fill=255)
+        return body, weapon, ImageChops.lighter(body, weapon)
+    if name == "gong":
+        body = pad(g, 48, 44)
+        weapon = Image.new("L", (48, 44), 0)
+        d = ImageDraw.Draw(weapon)
+        d.line((0, 13, 40, 13), fill=255)
+        d.polygon([(40, 9), (46, 13), (40, 17)], fill=255)
+        d.line((0, 9, 3, 12), fill=255)
+        d.line((0, 17, 3, 14), fill=255)
+        return body, weapon, ImageChops.lighter(body, weapon)
+    return g, None, g
+
+
+def build(name, ch):
+    size, g = pick(ch)
+    if not g:
+        raise SystemExit(f"找不到 {ch} 的字形")
     g = despeckle(g)
     g, dropped = squeeze_blank_rows(g)
-    g, added = even_bars(g, 4)
-    print(f"bing 兵: font {size}px -> glyph {g.size[0]}x{g.size[1]} "
+    added = 0
+    if name == "bing":
+        g, added = even_bars(g, 4)
+    body, weapon, comp = weapon_parts(name, g)
+    to_rgba(comp).save(os.path.join(OUT, name + ".png"))
+    if weapon is not None:
+        to_rgba(body).save(os.path.join(OUT, name + "_body.png"))
+        to_rgba(weapon).save(os.path.join(OUT, name + "_weapon.png"))
+    print(f"{name} {ch}: font {size}px -> glyph {comp.size[0]}x{comp.size[1]} "
           f"(blank rows removed {dropped}, bottom bar +{added})")
-    dump(g, "bing")
-    to_rgba(g).save(os.path.join(OUT, "bing.png"))
+    return comp
+
+
+if __name__ == "__main__":
+    bing_glyph = None
+    for name, ch in CHARS:
+        g = build(name, ch)
+        if name == "bing":
+            bing_glyph = g
     print()
 
-    q = cut_legs(g)
+    # 丘留档：砍掉兵的「八」
+    q = cut_legs(bing_glyph)
     print(f"qiu 丘: glyph {q.size[0]}x{q.size[1]}")
-    dump(q, "qiu")
     to_rgba(q).save(os.path.join(OUT, "qiu.png"))
