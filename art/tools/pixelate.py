@@ -117,15 +117,6 @@ def even_bars(im, target=4):
     return out, need
 
 
-def cut_legs(im):
-    """丘 = 兵砍掉「八」：以最下面那根全宽横的底边为界"""
-    w, h = im.size
-    blocks = bar_blocks(im, 0.9)
-    if not blocks:
-        return im
-    return im.crop((0, 0, w, blocks[-1][1] + 1))
-
-
 def to_rgba(im, baseline=BASELINE, canvas=CANVAS):
     w, h = im.size
     x = (canvas[0] - w) // 2
@@ -198,14 +189,5 @@ def build(name, ch):
 
 
 if __name__ == "__main__":
-    bing_glyph = None
     for name, ch in CHARS:
-        g = build(name, ch)
-        if name == "bing":
-            bing_glyph = g
-    print()
-
-    # 丘留档：砍掉兵的「八」
-    q = cut_legs(bing_glyph)
-    print(f"qiu 丘: glyph {q.size[0]}x{q.size[1]}")
-    to_rgba(q).save(os.path.join(OUT, "qiu.png"))
+        build(name, ch)

@@ -228,7 +228,6 @@ SPLIT = {"bing", "gong"}
 if __name__ == "__main__":
     bing = build(os.path.join(ART, "px", "bing.png"), "tile_bing", WHITE)
     dump(bing, "tile_bing")
-    build(os.path.join(ART, "px", "qiu.png"), "tile_qiu", WHITE)
 
     # 通用素材：纸底 / 米字格 / 文字层，三者独立
     paper_plate().save(os.path.join(OUT, "tile_paper.png"))
@@ -248,10 +247,3 @@ if __name__ == "__main__":
             layer, meta = glyph_layer(os.path.join(ART, "px", gname + ".png"), WHITE)
             layer.save(os.path.join(OUT, gname + "_glyph.png"))
             print(f"{gname}_glyph.png: 字 {meta[0]}x{meta[1]} @ ({meta[2]},{meta[3]})，白描边")
-
-    # 留档：其他描边方案
-    build(os.path.join(ART, "px", "bing.png"), "tile_bing_plain", None)
-    build(os.path.join(ART, "px", "bing.png"), "tile_bing_zhe", ZHE)
-    build(os.path.join(ART, "px", "bing.png"), "tile_bing_paper", PAPER)
-    DIAN = (47, 72, 88)
-    build(os.path.join(ART, "px", "bing.png"), "tile_bing_dian", DIAN)

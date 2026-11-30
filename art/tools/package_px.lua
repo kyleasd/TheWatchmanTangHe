@@ -26,5 +26,4 @@ local function make(name)
 end
 
 make("bing")
-make("qiu")
 print("PACKAGE_DONE")

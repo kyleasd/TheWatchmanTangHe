@@ -15,10 +15,8 @@
 | `tile/tile_bing.png` | 合成图（纸底 + 米字格 + 文字），留档 / 单图用途；游戏读上面三张 |
 | `ui/hp_bar_bg.png` | **血条底**：60 × 9，外圆角 4；珊瑚红 `#c4574a` + 1 px 白内线 + 1 px 墨外廓 |
 | `ui/hp_bar_fill.png` | **血条盖**：56 × 5，圆角 2；青玉绿 `#5fc08a`，游戏里按血量裁宽 |
-| `tile/tile_qiu.aseprite` / `.png` | **已废弃**：原「丘 · 掉一格」。2026-11-28 取消拆字退化，血量改由横条显示（`DESIGN.md` §2.15），源文件留档 |
 | `px/<字>.png` | 光字版（民 / 兵 / 弓 / 弩 / 士 / 将），48 × 56，不带格、不带白边 |
-| `tile_preview.png` | 6× 大图 + 游戏内 2× + 1× 实际像素 |
-| `pixel_bing_preview.png` | 上一版（只有字，没有格） |
+| `tile_preview.png` | 6× 大图 |
 
 **三层，各管各的**：`tile_paper.png`（纸底）+ `mi_grid.png`（米字格）+ `<字>_glyph.png`（文字）。前两张是所有字共用的通用素材，静止；**动画只动文字层**；**血条不画进任何一张素材**，是 `ui/` 下的两条独立素材，由 `UnitToken` 画在格子下部。
 
@@ -44,10 +42,6 @@
 
 **等级记号（朱菱）不归美术**：字块上沿 1–3 枚 5 px 朱色菱形由代码画，不需要为二级 / 三级出新的 tile 或新帧。见 `.docs/DESIGN.md` §2.25。
 
-描边方案留档：`tile/tile_bing_plain.png`（无）、`tile_bing_zhe.png`（赭）、`tile_bing_paper.png`（米白）、`tile_bing_dian.png`（靛）。
-
-`_v1/`（黑体公式填色）、`_v2/`（手排像素 + 宋刻/错版/朱缨）是前两轮，留档对照。
-
 ## 给 Godot 的镜像
 
 `game/art/tile/` 是引擎真正读的那一份（`res://` 只能读工程内文件）。
@@ -58,16 +52,15 @@ python art/tools/sync_to_game.py
 ```
 
 > 地图格子的规格（72 px 字块放进 84 px 格）见 `.docs/MAP_GRID.md` §6。
-> `sync_to_game.py` 会跳过已废弃的 `tile_qiu.png`。
 
 ## 重新生成
 
 ```powershell
-# 1. 字：黑体阈值化 → px/ 下六个字（民 / 兵 / 弓 / 弩 / 士 / 将；丘留档）
+# 1. 字：黑体阈值化 → px/ 下六个字（民 / 兵 / 弓 / 弩 / 士 / 将）
 python art/tools/pixelate.py
 
 # 2. 纸底 + 米字格 + 六字文字层 + 合成图
-#    → tile/tile_paper.png、tile/mi_grid.png、tile/<字>_glyph.png、tile/tile_bing.png（qiu 留档，不进工程）
+#    → tile/tile_paper.png、tile/mi_grid.png、tile/<字>_glyph.png、tile/tile_bing.png
 python art/tools/build_tile.py
 
 # 3. 血条素材 → ui/hp_bar_bg.png、ui/hp_bar_fill.png

@@ -26,5 +26,4 @@ local function make(name)
 end
 
 make("tile_bing")
-make("tile_qiu")
 print("TILE_PACKAGE_DONE")

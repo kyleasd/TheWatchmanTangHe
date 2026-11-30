@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 # (源目录, 目标目录, 跳过名单)
 SOURCES = [
-    (ROOT / "art" / "tile", ROOT / "game" / "art" / "tile", {"tile_qiu.png"}),
+    (ROOT / "art" / "tile", ROOT / "game" / "art" / "tile", set()),
     (ROOT / "art" / "ui", ROOT / "game" / "art" / "ui", set()),
 ]
 
