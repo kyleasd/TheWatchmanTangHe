@@ -12,9 +12,6 @@ extends Node2D
 ## 动画 GIF 帧序列（960×540）：
 ##   godot --path game --resolution 960x540 res://scenes/defender_proof.tscn -- --gif
 
-const TILE_PAPER := preload("res://art/tile/tile_paper.png")
-const MI_GRID := preload("res://art/tile/mi_grid.png")
-
 const GLYPHS := {
 	"min": preload("res://art/tile/min_glyph.png"),
 	"bing": preload("res://art/tile/bing_glyph.png"),
@@ -118,7 +115,7 @@ func _build_states() -> void:
 
 func _make_token(info: Dictionary, scale_value: int) -> UnitToken:
 	var token := UnitToken.new()
-	token.setup(TILE_PAPER, MI_GRID, GLYPHS[info["key"]], 2, 2, false, info["kind"])
+	token.setup(GLYPHS[info["key"]], 2, 2, false, info["kind"])
 	token.weapon = info.get("weapon", "")
 	token.weapon_texture = WEAPONS.get(info["key"], null)
 	token.scale = Vector2(scale_value, scale_value)

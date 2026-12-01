@@ -34,21 +34,14 @@ func _on_cell_focused(c: Vector2i) -> void:
 	hud.queue_redraw()
 
 
-## 开发期截图：godot --path . --fullscreen -- --shot [--breach]
+## 开发期截图：godot --path . -- --shot
 func _capture() -> void:
-	var breach := OS.get_cmdline_user_args().has("--breach")
-	if breach:
-		board.level.break_segment(5)
-		board.queue_redraw()
-
-	var focus := Vector2i(10, 5)  # 东墙受伤段
-	if not breach:
-		focus = board.level.gates[1]["cell"]  # 东门
+	# 预览不画选中框与读数，只看棋盘与背景
 	overlay.set_process(false)
-	overlay.hover_cell = focus
-	overlay.selected_cell = focus
+	overlay.hover_cell = Vector2i(-1, -1)
+	overlay.selected_cell = Vector2i(-1, -1)
 	overlay.queue_redraw()
-	hud.focus_text = board.level.describe(focus)
+	hud.focus_text = ""
 	hud.queue_redraw()
 	units.freeze_for_shot()
 
@@ -57,8 +50,7 @@ func _capture() -> void:
 	await RenderingServer.frame_post_draw
 
 	var img := get_viewport().get_texture().get_image()
-	var name := "map_grid_breach_1920.png" if breach else "map_grid_1920.png"
-	var out := ProjectSettings.globalize_path("res://") + "../.docs/preview/" + name
+	var out := ProjectSettings.globalize_path("res://") + "../.docs/preview/map_grid_1920.png"
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var err := img.save_png(out)
 	print("[shot] %s %s err=%d" % [out, str(img.get_size()), err])

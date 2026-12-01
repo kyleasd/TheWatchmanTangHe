@@ -9,8 +9,6 @@ extends Node2D
 ## 动画 GIF 帧序列（960×540）：
 ##   godot --path game --resolution 960x540 res://scenes/bing_anim_proof.tscn -- --gif
 
-const TILE_PAPER := preload("res://art/tile/tile_paper.png")
-const MI_GRID := preload("res://art/tile/mi_grid.png")
 const TILE_GLYPH := preload("res://art/tile/bing_glyph.png")
 const BING_WEAPON := preload("res://art/tile/bing_weapon.png")
 
@@ -47,7 +45,7 @@ func _build_live() -> void:
 		var info: Dictionary = STATES[i]
 		var x := 300.0 + i * 400.0
 		var token := UnitToken.new()
-		token.setup(TILE_PAPER, MI_GRID, TILE_GLYPH, 2, 2)
+		token.setup(TILE_GLYPH, 2, 2)
 		token.weapon = "spear"
 		token.weapon_texture = BING_WEAPON
 		token.scale = Vector2(3, 3)
@@ -75,7 +73,7 @@ func _build_strip() -> void:
 			"pos": Vector2(70, y + 40), "size": 18, "alpha": 0.5})
 		for f in int(info["frames"]):
 			var token := UnitToken.new()
-			token.setup(TILE_PAPER, MI_GRID, TILE_GLYPH, 2, 2)
+			token.setup(TILE_GLYPH, 2, 2)
 			token.weapon = "spear"
 			token.weapon_texture = BING_WEAPON
 			token.scale = Vector2(2, 2)

@@ -10,8 +10,8 @@ const PAPER := Color("#efe6d2")
 
 ## 棋盘几何（设计分辨率 1920×1080）
 const PITCH := 96      ## 格距：格心到格心
-const GAP := 12        ## 纸缝：相邻两格之间的留白
-const RADIUS := 12     ## 圆角半径
+const GAP := 4         ## 纸缝：相邻两格之间的留白（原 12，收紧）
+const RADIUS := 10     ## 圆角半径
 const EDGE := 2        ## 格口线宽
 
 ## 把颜色按 t 混向纸色：t=0 是纸，t=1 是本色的满值

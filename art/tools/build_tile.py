@@ -76,15 +76,32 @@ def bres(x0, y0, x1, y1):
     return pts
 
 
+# 字块纸底：白底 + 灰边 + 底部黑影（米字格另作备用，不叠在这张上）
+PLATE_FILL = (255, 255, 255)
+PLATE_LINE = (154, 154, 154)
+PLATE_SHADOW = (0, 0, 0, 72)  # 黑 · 约 28% 透明
+PLATE_SHADOW_DY = 3
+
+
 def paper_plate():
-    """纸底：62 圆角方块填纸色，透明背景。通用素材。"""
+    """纸底：白底灰边圆角方块 + 底部黑影，透明背景。通用素材。"""
     img = Image.new("RGBA", (CANVAS, CANVAS), (0, 0, 0, 0))
     px = img.load()
     mask = rounded_mask(TILE, R)
+    # 先画底部阴影（下移），再铺白底与灰边
+    for y in range(TILE):
+        for x in range(TILE):
+            if not mask[y][x]:
+                continue
+            sx, sy = M + x, M + y + PLATE_SHADOW_DY
+            if 0 <= sx < CANVAS and 0 <= sy < CANVAS and px[sx, sy][3] == 0:
+                px[sx, sy] = PLATE_SHADOW
     for y in range(TILE):
         for x in range(TILE):
             if mask[y][x]:
-                px[M + x, M + y] = PAPER + (255,)
+                px[M + x, M + y] = PLATE_FILL + (255,)
+    for x, y in outline_pts(mask, TILE):
+        px[M + x, M + y] = PLATE_LINE + (255,)
     return img
 
 

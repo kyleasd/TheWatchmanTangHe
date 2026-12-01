@@ -1,10 +1,9 @@
 class_name UnitToken
 extends Node2D
 
-## 一枚活字块：纸底 + 米字格（通用背景，静止）+ 文字层（动画）。
+## 一枚活字块：文字层（动画）；纸底 / 米字格素材备用，默认都不画。
 ## 兵种：待机 / 走路 / 攻击 / 死亡；民：待机 / 走路 / 干活 / 死亡（DESIGN §2.24）。
 ##
-## 米字格是通用素材，不绑定任何单位状态；动画只动文字层。
 ## 字兵有血量（hp / max_hp，归零即死亡）但不画血条；血条只给城门（HpBar）。
 ##
 ## 兵器是独立层，平时收在字里当一笔，攻击（民：干活）时拆出来动：
@@ -70,8 +69,8 @@ const ANIMS := {
 	},
 }
 
-@export var paper_texture: Texture2D   ## 纸底：通用背景，静止
-@export var mi_texture: Texture2D      ## 米字格：通用素材，静止
+@export var paper_texture: Texture2D   ## 纸底备用；默认不画
+@export var mi_texture: Texture2D      ## 米字格备用；默认不画
 @export var texture: Texture2D         ## 文字层：字 + 白描边，动画只动这一层
 @export var weapon_texture: Texture2D  ## 兵器层：与文字层同画布
 @export var max_hp := 2
@@ -89,9 +88,9 @@ var _time := 0.0
 var _finished := false
 
 
-func setup(paper_tex: Texture2D, mi_tex: Texture2D, glyph_tex: Texture2D, max_hp_value: int, hp_value: int, is_hostile: bool = false, unit_kind: String = "soldier") -> void:
-	paper_texture = paper_tex
-	mi_texture = mi_tex
+func setup(glyph_tex: Texture2D, max_hp_value: int, hp_value: int, is_hostile: bool = false, unit_kind: String = "soldier") -> void:
+	paper_texture = null
+	mi_texture = null
 	texture = glyph_tex
 	max_hp = max_hp_value
 	hp = hp_value
@@ -217,12 +216,8 @@ func _draw() -> void:
 	var rect := Rect2(
 		Vector2(-SPRITE_SIZE, -SPRITE_SIZE) * 0.5,
 		Vector2(SPRITE_SIZE, SPRITE_SIZE))
-	# 纸底 + 米字格：通用背景，永远不动。
-	if paper_texture != null:
-		draw_texture_rect(paper_texture, rect, false)
-	if mi_texture != null:
-		draw_texture_rect(mi_texture, rect, false)
-	# 死亡：字散成粒子飘走，格子留下。
+	# 默认只画字；纸底 / 米字格不画。
+	# 死亡：字散成粒子飘走。
 	if state == STATE_DEATH:
 		var dust: Variant = _dust()
 		if dust != null:

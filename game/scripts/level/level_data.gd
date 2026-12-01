@@ -1,31 +1,28 @@
 class_name LevelData
 extends RefCounted
 
-## 关卡数据：地形用 ASCII 行描述，城郭由 city 矩形生成，城墙 12 段按数据给掩码与血量。
-## 见 .docs/DESIGN.md §2.20（关卡数据）与 §2.12（城墙 12 段）。
+## 关卡数据（路线塔防）：ASCII 地形 + 路线列表。
+## 见 .docs/MAP_GRID.md §7 与 DESIGN.md §2.13 / §2.20。
 
 const LAND := "land"
 const ROAD := "road"
 const WATER := "water"
 const BEACH := "beach"
-const GROUND := "ground"
+const FANG := "fang"
 const WALL := "wall"
-const GATE_OPEN := "gate_open"
-const GATE_CLOSED := "gate_closed"
-const VOID := "void"
+const GATE := "gate"
+
+## 旧名兼容：坊格曾叫 ground
+const GROUND := FANG
 
 const CHAR_KIND := {
 	".": LAND,
 	"-": ROAD,
 	"~": WATER,
 	"_": BEACH,
-}
-
-const GATE_NAMES := {
-	"北": "通市楼",
-	"东": "环海楼",
-	"南": "迎川楼",
-	"西": "镇山楼",
+	"f": FANG,
+	"#": WALL,
+	"G": GATE,
 }
 
 var id := ""
@@ -34,12 +31,20 @@ var subtitle := ""
 var cols := 0
 var rows := 0
 var cell := GridStyle.PITCH
-var city := Rect2i()
 
-var kinds: Dictionary = {}        ## Vector2i -> String
-var gates: Array = []             ## [{side, name, cell, open}]
-var segments: Array = []          ## [{id, cells, hp, present}]
-var segment_at: Dictionary = {}   ## Vector2i -> int
+var kinds: Dictionary = {}           ## Vector2i -> String
+var gate_cell := Vector2i(-1, -1)
+var gate_hp := 50.0
+var gate_hp_max := 50.0
+var routes: Dictionary = {}          ## name -> Array[Vector2i]
+var route_cells: Dictionary = {}     ## Vector2i -> true（任意路线经过的格）
+var start_silver := 0
+var start_villagers := 0
+var start_fangs: Array = []
+var general_cell := Vector2i(-1, -1)
+
+## 旧截图 / HUD 兼容
+var gates: Array = []
 
 
 static func load_file(path: String) -> LevelData:
@@ -64,99 +69,57 @@ func _parse(data: Dictionary) -> void:
 	rows = int(grid.get("rows", 0))
 	cell = int(grid.get("cell", GridStyle.PITCH))
 
-	var c: Dictionary = data.get("city", {})
-	var s := int(c.get("size", 0))
-	city = Rect2i(int(c.get("x", 0)), int(c.get("y", 0)), s, s)
-
-	# 1. 铺地形
 	kinds.clear()
 	var terrain: Array = data.get("terrain", [])
 	for y in rows:
 		var line: String = str(terrain[y]) if y < terrain.size() else ""
+		if line.length() != cols:
+			push_warning("LevelData: terrain 第 %d 行长度 %d ≠ cols %d" % [y, line.length(), cols])
 		for x in cols:
 			var ch := line.substr(x, 1) if x < line.length() else "."
 			kinds[Vector2i(x, y)] = CHAR_KIND.get(ch, LAND)
 
-	# 2. 盖城郭
-	_build_city(data)
-
-
-func _build_city(data: Dictionary) -> void:
-	var s := city.size.x
-	if s < 5 or s % 2 == 0:
-		push_error("LevelData: 城内边长必须是 ≥5 的奇数，当前 %d" % s)
-		return
-	var x0 := city.position.x
-	var y0 := city.position.y
-	var cx := x0 + s / 2
-	var cy := y0 + s / 2
-
-	# 四门：每边正中一格
-	var gate_defs := [
-		{"side": "北", "cell": Vector2i(cx, y0)},
-		{"side": "东", "cell": Vector2i(x0 + s - 1, cy)},
-		{"side": "南", "cell": Vector2i(cx, y0 + s - 1)},
-		{"side": "西", "cell": Vector2i(x0, cy)},
-	]
-	var open_flags: Array = data.get("gates_open", [])
 	gates.clear()
-	for i in gate_defs.size():
-		var g: Dictionary = gate_defs[i]
-		g["name"] = GATE_NAMES.get(g["side"], "")
-		g["open"] = bool(open_flags[i]) if i < open_flags.size() else false
-		gates.append(g)
-		kinds[g["cell"]] = GATE_OPEN if g["open"] else GATE_CLOSED
+	gate_cell = Vector2i(-1, -1)
+	if data.has("gate"):
+		var gate: Dictionary = data.get("gate", {})
+		var gc: Array = gate.get("cell", [])
+		if gc.size() >= 2:
+			gate_cell = Vector2i(int(gc[0]), int(gc[1]))
+			gate_hp_max = float(gate.get("hp", 50))
+			gate_hp = gate_hp_max
+			kinds[gate_cell] = GATE
+			gates = [{
+				"side": "东",
+				"name": "环海楼",
+				"cell": gate_cell,
+				"open": false,
+			}]
 
-	# 墙环：每边 5 格（角 1 + 门两侧各 2），每边切 3 段 —— 四方共 12 段。
-	# 角段归各边顺时针方向的起始角：北→西北、东→东北、南→东南、西→西南。
-	var side_defs := [
-		{"side": "北", "cells": [
-			Vector2i(x0, y0),
-			Vector2i(x0 + 1, y0), Vector2i(x0 + 2, y0),
-			Vector2i(x0 + 4, y0), Vector2i(x0 + 5, y0),
-		]},
-		{"side": "东", "cells": [
-			Vector2i(x0 + s - 1, y0),
-			Vector2i(x0 + s - 1, y0 + 1), Vector2i(x0 + s - 1, y0 + 2),
-			Vector2i(x0 + s - 1, y0 + 4), Vector2i(x0 + s - 1, y0 + 5),
-		]},
-		{"side": "南", "cells": [
-			Vector2i(x0 + s - 1, y0 + s - 1),
-			Vector2i(x0 + s - 2, y0 + s - 1), Vector2i(x0 + s - 3, y0 + s - 1),
-			Vector2i(x0 + s - 5, y0 + s - 1), Vector2i(x0 + s - 6, y0 + s - 1),
-		]},
-		{"side": "西", "cells": [
-			Vector2i(x0, y0 + s - 1),
-			Vector2i(x0, y0 + s - 2), Vector2i(x0, y0 + s - 3),
-			Vector2i(x0, y0 + s - 5), Vector2i(x0, y0 + s - 6),
-		]},
-	]
+	routes.clear()
+	route_cells.clear()
+	var raw_routes: Dictionary = data.get("routes", {})
+	for key in raw_routes.keys():
+		var pts: Array = []
+		for item in raw_routes[key]:
+			var p := Vector2i(int(item[0]), int(item[1]))
+			pts.append(p)
+			route_cells[p] = true
+			# 路线经过的格标成路；城门 / 滩 / 海保持原样
+			var k := kind_at(p)
+			if k != BEACH and k != WATER and k != GATE:
+				kinds[p] = ROAD
+		routes[str(key)] = pts
 
-	var mask: Array = data.get("walls", [])
-	var hp_list: Array = data.get("wall_hp", [])
-	segments.clear()
-	segment_at.clear()
-	var seg_id := 1
-	for side in side_defs:
-		var cells: Array = side["cells"]
-		var groups: Array = [cells.slice(0, 1), cells.slice(1, 3), cells.slice(3, 5)]
-		for seg_cells in groups:
-			var present: bool = bool(mask[seg_id - 1]) if seg_id - 1 < mask.size() else true
-			var hp := float(hp_list[seg_id - 1]) if seg_id - 1 < hp_list.size() else 1.0
-			segments.append({
-				"id": seg_id, "side": side["side"], "cells": seg_cells,
-				"hp": hp, "present": present,
-			})
-			for pos in seg_cells:
-				segment_at[pos] = seg_id
-				kinds[pos] = WALL if present else VOID
-			seg_id += 1
-
-	# 城内：十字街对齐四门，其余是空地
-	for y in range(y0 + 1, y0 + s - 1):
-		for x in range(x0 + 1, x0 + s - 1):
-			var p := Vector2i(x, y)
-			kinds[p] = ROAD if (x == cx or y == cy) else GROUND
+	var start: Dictionary = data.get("start", {})
+	start_silver = int(start.get("silver", 0))
+	start_villagers = int(start.get("villagers", 0))
+	start_fangs.clear()
+	for item in start.get("fangs", []):
+		start_fangs.append(Vector2i(int(item[0]), int(item[1])))
+	var gj: Array = start.get("general_cell", [-1, -1])
+	if gj.size() >= 2:
+		general_cell = Vector2i(int(gj[0]), int(gj[1]))
 
 
 func has_cell(c: Vector2i) -> bool:
@@ -167,70 +130,54 @@ func kind_at(c: Vector2i) -> String:
 	return kinds.get(c, "")
 
 
-func segment_hp_at(c: Vector2i) -> float:
-	var sid: int = segment_at.get(c, -1)
-	if sid < 0:
-		return 1.0
-	for seg in segments:
-		if seg["id"] == sid:
-			return float(seg["hp"])
-	return 1.0
+func gate_hp_ratio() -> float:
+	if gate_hp_max <= 0.0:
+		return 0.0
+	return clampf(gate_hp / gate_hp_max, 0.0, 1.0)
 
 
-func gate_name_at(c: Vector2i) -> String:
-	for g in gates:
-		if g["cell"] == c:
-			return "%s门 %s" % [g["side"], g["name"]]
-	return ""
+func is_route_cell(c: Vector2i) -> bool:
+	return route_cells.has(c)
 
 
 func is_walkable(c: Vector2i) -> bool:
-	# 缺口是可通行的：墙倒了，那两格就是路。
 	var k := kind_at(c)
-	return k != WALL and k != GATE_CLOSED and k != WATER
+	return k == ROAD or k == BEACH or k == GATE or k == LAND or k == FANG
 
 
-## 打穿一段墙：这一段的所有格子直接消失，棋盘上留下一个缺口。
-func break_segment(seg_id: int) -> void:
-	for seg in segments:
-		if seg["id"] != seg_id:
-			continue
-		seg["present"] = false
-		seg["hp"] = 0.0
-		for pos in seg["cells"]:
-			kinds[pos] = VOID
-		return
+## 守方只能摆在非路线的守格上。
+func is_placeable_guard(c: Vector2i) -> bool:
+	if is_route_cell(c):
+		return false
+	return kind_at(c) == LAND
 
 
-func segment_label_at(c: Vector2i) -> String:
-	var sid: int = segment_at.get(c, -1)
-	for seg in segments:
-		if seg["id"] == sid:
-			return "城墙 · %s墙 %d/3 段" % [seg["side"], (sid - 1) % 3 + 1]
-	return "城墙"
+func is_placeable_fang(c: Vector2i) -> bool:
+	return kind_at(c) == FANG
 
 
 func describe(c: Vector2i) -> String:
 	if not has_cell(c):
 		return ""
 	var label := ""
-	match kind_at(c):
-		WALL:
-			label = segment_label_at(c)
-		GATE_CLOSED:
-			label = gate_name_at(c) + " · 闭"
-		GATE_OPEN:
-			label = gate_name_at(c) + " · 开"
-		GROUND:
-			label = "城内空地"
-		ROAD:
-			label = "十字街"
-		WATER:
-			label = "海"
-		BEACH:
-			label = "滩"
-		LAND:
-			label = "城外"
-		_:
-			label = "缺口"
+	if is_route_cell(c):
+		label = "进攻路线（不可摆守方）"
+	else:
+		match kind_at(c):
+			WALL:
+				label = "城郭"
+			GATE:
+				label = "东门 环海楼 · 血 %.0f/%.0f" % [gate_hp, gate_hp_max]
+			FANG:
+				label = "坊格"
+			ROAD:
+				label = "路"
+			WATER:
+				label = "海"
+			BEACH:
+				label = "滩"
+			LAND:
+				label = "守格"
+			_:
+				label = kind_at(c)
 	return "格 %d,%d · %s" % [c.x, c.y, label]
