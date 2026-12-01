@@ -1,5 +1,5 @@
 import os
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont
 
 ART = os.path.dirname(os.path.dirname(os.path.abspath(__file__))).replace("\\", "/") + "/"
 OUT = os.path.join(ART, "px")
@@ -12,11 +12,12 @@ CANVAS = (48, 56)
 MAXW, MAXH = 44, 44
 BASELINE = 47
 
-# 守方六字（民 / 兵 / 弓 / 弩 / 士 / 将）
+# 守方六字（民 / 兵 / 弓 / 炮 / 士 / 将）；弩是备案，素材照出
 CHARS = [
     ("bing", "兵"),
     ("min", "民"),
     ("gong", "弓"),
+    ("pao", "炮"),
     ("nu", "弩"),
     ("shi", "士"),
     ("jiang", "将"),
@@ -86,38 +87,7 @@ def squeeze_blank_rows(im):
     return out, len(drop)
 
 
-def bar_blocks(im, frac=0.65):
-    """近乎全宽的横：中横约 70% 字宽，底横 100%"""
-    w, h = im.size
-    px = im.load()
-    rows = [y for y in range(h) if sum(1 for x in range(w) if px[x, y] >= 128) >= w * frac]
-    blocks = []
-    for y in rows:
-        if blocks and y == blocks[-1][1] + 1:
-            blocks[-1][1] = y
-        else:
-            blocks.append([y, y])
-    return blocks
-
-
-def even_bars(im, target=4):
-    """横统一到 target 行厚：黑体在 50px 上会给 4/3，
-    底横往下补一行时直接盖住下面那一行的笔画毛刺（八的起笔只有 1px）"""
-    blocks = bar_blocks(im)
-    if not blocks:
-        return im, 0
-    y0, y1 = blocks[-1]
-    need = target - (y1 - y0 + 1)
-    if need <= 0:
-        return im, 0
-    out = im.copy()
-    strip = im.crop((0, y1, im.size[0], y1 + 1))
-    for k in range(need):
-        out.paste(strip, (0, y1 + 1 + k))
-    return out, need
-
-
-def to_rgba(im, baseline=BASELINE, canvas=CANVAS):
+def to_rgba(im, baseline=BASELINE, canvas=CANVAS, color=INK):
     w, h = im.size
     x = (canvas[0] - w) // 2
     y = baseline - h + 1
@@ -127,7 +97,7 @@ def to_rgba(im, baseline=BASELINE, canvas=CANVAS):
     for j in range(h):
         for i in range(w):
             if px[i, j] >= 128:
-                o[x + i, y + j] = INK + (255,)
+                o[x + i, y + j] = color + (255,)
     return out
 
 
@@ -139,53 +109,131 @@ def dump(im, title=""):
         print("".join("#" if px[x, y] >= 128 else "." for x in range(w)))
 
 
-def pad(im, w, h):
-    out = Image.new("L", (w, h), 0)
-    out.paste(im, (0, 0))
-    return out
+# 兵：不用字体，逐像素手绘成一个横握长矛的兵。
+# 「兵」= 丘 + 八：八是两条腿；最长的那一横就是矛——3 px 矛杆贴着两腿顶端横过整个字，
+# 右端一个叶形矛头，长度和一笔一样、不出字。字身笔画统一 4 px。
+BING_SIZE = (44, 42)
+BING_S = 4
+BING_LONG = 24                           # 长横（矛）顶行；八从下一笔接着往下
+BING_HEAD = 35                           # 矛头起始列，往右是矛头
 
 
-def weapon_parts(name, g):
-    """兵：右腿（捺）拆成矛；弓：中横上叠一支箭。返回 (body, weapon, composite)。"""
-    if name == "bing":
-        body = g.copy()
-        d = ImageDraw.Draw(body)
-        d.rectangle((26, 30, 47, 45), fill=0)
-        body = pad(body, 48, 46)
-        weapon = Image.new("L", (48, 46), 0)
-        d = ImageDraw.Draw(weapon)
-        d.line((30, 27, 36, 36), fill=255, width=3)
-        d.polygon([(34, 33), (47, 42), (36, 44)], fill=255)
-        return body, weapon, ImageChops.lighter(body, weapon)
-    if name == "gong":
-        body = pad(g, 48, 44)
-        weapon = Image.new("L", (48, 44), 0)
-        d = ImageDraw.Draw(weapon)
-        d.line((0, 13, 40, 13), fill=255)
-        d.polygon([(40, 9), (46, 13), (40, 17)], fill=255)
-        d.line((0, 9, 3, 12), fill=255)
-        d.line((0, 17, 3, 14), fill=255)
-        return body, weapon, ImageChops.lighter(body, weapon)
-    return g, None, g
+def draw_bing():
+    """返回 (字身, 矛) 两张 L 图，同画布。"""
+    o, S = 0, BING_S
+    body = Image.new("L", BING_SIZE, 0)
+    d = ImageDraw.Draw(body)
+    # 顶撇：从左竖顶端斜向右上
+    d.polygon([(4, o + 4), (36, o + 0), (37, o + 3), (4, o + 8)], fill=255)
+    # 左竖、中横、中竖（中横到长横）
+    d.rectangle((4, o + 4, 7, o + BING_LONG + S - 1), fill=255)
+    d.rectangle((4, o + 12, 37, o + 15), fill=255)
+    d.rectangle((20, o + 12, 23, o + BING_LONG), fill=255)
+    # 八：左撇、右点
+    d.line((14, o + 28, 3, o + 39), fill=255, width=S + 1)
+    d.line((29, o + 28, 38, o + 39), fill=255, width=S + 1)
+
+    spear = Image.new("L", BING_SIZE, 0)
+    d = ImageDraw.Draw(spear)
+    # 杆：长横的下 3 行，从字左缘到矛头
+    cy = o + BING_LONG + 2
+    d.rectangle((0, cy - 1, BING_HEAD, cy + 1), fill=255)
+    # 叶形矛头，尖朝右
+    h = BING_HEAD
+    d.polygon([(h, cy), (h + 3, cy - 3), (BING_SIZE[0] - 1, cy), (h + 3, cy + 3)], fill=255)
+    return body, spear
+
+
+def build_bing():
+    body, spear = draw_bing()
+    body_px = to_rgba(body)
+    weapon_px = to_rgba(spear)
+    comp = body_px.copy()
+    comp.alpha_composite(weapon_px)
+    comp.save(os.path.join(OUT, "bing.png"))
+    body_px.save(os.path.join(OUT, "bing_body.png"))
+    weapon_px.save(os.path.join(OUT, "bing_weapon.png"))
+    print(f"bing 兵: hand-drawn spearman -> glyph {BING_SIZE[0]}x{BING_SIZE[1]} (body / spear)")
+
+
+ZHU = (164, 50, 42)
+
+
+# 字体字的兵器：在 px 画布（48 × 56）坐标里圈出顶替的那一笔。
+# take(x, y) 为真的墨点归兵器；cut(x, y) 为真的墨点从字身拿掉（和别的笔画交叉处不拿，两边都留）；
+# extra(d) 在兵器层上补画部件（矛尖 / 箭头 / 令旗）。坐标对应 dump_ascii 的输出。
+def _min_parts():
+    # 民：右下斜钩就是一把锄头——斜杆是锄柄，末端上挑的钩是锄刃
+    take = lambda x, y: x >= 22 and y >= 29
+    return take, take, None
+
+
+def _nu_parts():
+    # 弩：下半「弓」的中横是一支粗弩箭，右端补箭头；两端拐角仍归字身
+    take = lambda x, y: 31 <= y <= 33 and 12 <= x <= 37
+    cut = lambda x, y: 31 <= y <= 33 and 12 <= x <= 34
+
+    def extra(d):
+        d.polygon([(38, 29), (43, 32), (38, 35)], fill=INK + (255,))
+    return take, cut, extra
+
+
+def _shi_parts():
+    # 士：中间一竖是一把立着的剑，剑尖收窄；和上横的交叉处字身也留
+    take = lambda x, y: 22 <= x <= 25 and 5 <= y <= 43 and not (y <= 7 and x in (22, 25))
+    cut = lambda x, y: 22 <= x <= 25 and 5 <= y <= 43 and not 21 <= y <= 24
+    return take, cut, None
+
+
+def _jiang_parts():
+    # 将：「丬」的长竖是旗杆，杆顶右侧挂一面朱红令旗
+    take = lambda x, y: 12 <= x <= 14
+    cut = lambda x, y: 12 <= x <= 14 or (x == 11 and y >= 40)
+
+    def extra(d):
+        d.polygon([(15, 5), (21, 8), (15, 11)], fill=ZHU + (255,))
+    return take, cut, extra
+
+
+FONT_WEAPONS = {"min": _min_parts, "nu": _nu_parts, "shi": _shi_parts, "jiang": _jiang_parts}
+
+
+def split_font_weapon(name, im):
+    """字体字拆成 (字身, 兵器)：两张同画布 RGBA。"""
+    take, cut, extra = FONT_WEAPONS[name]()
+    body = im.copy()
+    weapon = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    src, b, w = im.load(), body.load(), weapon.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            if src[x, y][3] == 0:
+                continue
+            if take(x, y):
+                w[x, y] = src[x, y]
+            if cut(x, y):
+                b[x, y] = (0, 0, 0, 0)
+    if extra is not None:
+        extra(ImageDraw.Draw(weapon))
+    return body, weapon
 
 
 def build(name, ch):
+    if name == "bing":
+        return build_bing()
     size, g = pick(ch)
     if not g:
         raise SystemExit(f"找不到 {ch} 的字形")
     g = despeckle(g)
     g, dropped = squeeze_blank_rows(g)
-    added = 0
-    if name == "bing":
-        g, added = even_bars(g, 4)
-    body, weapon, comp = weapon_parts(name, g)
-    to_rgba(comp).save(os.path.join(OUT, name + ".png"))
-    if weapon is not None:
-        to_rgba(body).save(os.path.join(OUT, name + "_body.png"))
-        to_rgba(weapon).save(os.path.join(OUT, name + "_weapon.png"))
-    print(f"{name} {ch}: font {size}px -> glyph {comp.size[0]}x{comp.size[1]} "
-          f"(blank rows removed {dropped}, bottom bar +{added})")
-    return comp
+    im = to_rgba(g)
+    if name in FONT_WEAPONS:
+        body, weapon = split_font_weapon(name, im)
+        im = Image.alpha_composite(body, weapon)
+        body.save(os.path.join(OUT, name + "_body.png"))
+        weapon.save(os.path.join(OUT, name + "_weapon.png"))
+    im.save(os.path.join(OUT, name + ".png"))
+    print(f"{name} {ch}: font {size}px -> glyph {g.size[0]}x{g.size[1]} (blank rows removed {dropped})")
+    return g
 
 
 if __name__ == "__main__":

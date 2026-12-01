@@ -18,7 +18,7 @@ const STATES := [
 	{"key": "idle", "name": "待机", "frames": 2, "fps": 2.0, "short": "循环", "note": "循环 · 呼吸 1 px"},
 	{"key": "walk", "name": "走路", "frames": 4, "fps": 6.0, "short": "循环", "note": "循环 · 跨步起伏"},
 	{"key": "attack", "name": "攻击", "frames": 3, "fps": 12.0, "short": "一次 → 待机", "note": "一次 → 待机 · 后缩 / 前探 / 收势"},
-	{"key": "death", "name": "死亡", "frames": 4, "fps": 8.0, "short": "一次 → 停最后一帧", "note": "一次 → 停最后一帧 · 倾倒淡出"},
+	{"key": "death", "name": "死亡", "frames": 6, "fps": 8.0, "short": "一次 → 停最后一帧", "note": "一次 → 停最后一帧 · 粒子消散"},
 ]
 
 var _font: SystemFont
@@ -108,7 +108,7 @@ func _draw() -> void:
 	_text("兵的四套动画", Vector2(70, 96), 46, GridStyle.INK)
 	var sub := "待机 / 走路 / 攻击 / 死亡 · 占位动作：静态 tile + 位移 / 旋转 / 淡出 · 正式帧接 Aseprite 后只换取图"
 	if _strip:
-		sub = "帧序规格：待机 2 · 走路 4 · 攻击 3 · 死亡 4；帧率 2 / 6 / 12 / 8 fps；占位动作，换帧不改状态机"
+		sub = "帧序规格：待机 2 · 走路 4 · 攻击 3 · 死亡 6；帧率 2 / 6 / 12 / 8 fps；占位动作，换帧不改状态机"
 	_text(sub, Vector2(70, 148), 22, Color(GridStyle.INK, 0.55))
 	draw_line(Vector2(70, 186), Vector2(1850, 186), Color(GridStyle.INK, 0.18), 1.0)
 	for item in _labels:
