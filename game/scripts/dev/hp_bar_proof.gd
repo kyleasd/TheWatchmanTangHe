@@ -1,6 +1,6 @@
 extends Node2D
 
-## 城门血条规格图（开发期）：圆角横条，珊瑚红打底、青玉绿覆盖、白内线 + 墨外廓。
+## 城门血条规格图（开发期）：硬边像素圆角横条，珊瑚红打底、青玉绿覆盖、白内线 + 墨外廓。
 ## 字兵不画血条，这条只给城门；按剩余血量排一行，校核绿条宽度与描边。
 ##   godot --path game --fullscreen res://scenes/hp_bar_proof.tscn -- --shot
 
@@ -21,8 +21,8 @@ func _ready() -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, Vector2(1920, 1080)), GridStyle.PAPER)
-	_text("城门血条：圆角横条（珊瑚红底 / 青玉绿盖 / 白内线 + 墨外廓）", Vector2(96, 120), 40, GridStyle.INK)
-	_text("绿 = 剩余血量 / 最大血量，从左往右填 · 素材 60 × 9 · 外圆角 4 · 按整数倍放大 · 字兵不画血条",
+	_text("城门血条：硬边像素圆角横条（珊瑚红底 / 青玉绿盖 / 白内线 + 墨外廓）", Vector2(96, 120), 40, GridStyle.INK)
+	_text("绿 = 剩余血量 / 最大血量，从左往右填 · 素材 52 × 7 · 收进格面 · 按整数倍放大 · 字兵不画血条",
 		Vector2(96, 168), 22, Color(GridStyle.INK, 0.55))
 	var y := 300.0
 	for s in SCALES:

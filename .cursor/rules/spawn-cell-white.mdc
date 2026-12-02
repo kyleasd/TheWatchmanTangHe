@@ -1,0 +1,11 @@
+---
+description: 敌方出生点不垫白底格，只用涂鸦贴纸动画标记身份
+globs: game/scripts/map/**/*.gd, game/data/**/*.json, art/tools/build_spawn_mark.py
+alwaysApply: false
+---
+
+# 出生点 = 无白底格，只靠动画
+
+- 出生点**不画**白底格 / 灰边 / 落影（与城门一样，悬在纸地上）。
+- 出生点身份只靠 `SpawnMark` 涂鸦贴纸动画表达（`art/fx/spawn_mark.png`）。
+- 路线朱晕只画在「非出生点」的路格上；出生点格本身不叠路线色。

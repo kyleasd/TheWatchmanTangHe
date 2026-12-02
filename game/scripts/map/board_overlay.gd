@@ -9,8 +9,12 @@ var board: MapBoard
 var hover_cell := Vector2i(-1, -1)
 var selected_cell := Vector2i(-1, -1)
 
+const CLICK_THRESH := 4.0  ## 与 Main 拖拽阈值一致：挪少了才算点选
+
 var _hover_style: StyleBoxFlat
 var _select_style: StyleBoxFlat
+var _press_screen := Vector2.ZERO
+var _pressing := false
 
 
 func _ready() -> void:
@@ -33,11 +37,17 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		if hover_cell.x >= 0:
-			selected_cell = hover_cell
-			queue_redraw()
-			cell_focused.emit(selected_cell)
+	## 松手且几乎没挪才点选，避免和棋盘拖拽抢左键
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			_pressing = true
+			_press_screen = event.position
+		elif _pressing:
+			_pressing = false
+			if event.position.distance_to(_press_screen) <= CLICK_THRESH and hover_cell.x >= 0:
+				selected_cell = hover_cell
+				queue_redraw()
+				cell_focused.emit(selected_cell)
 
 
 func _draw() -> void:
@@ -48,21 +58,4 @@ func _draw() -> void:
 	if selected_cell.x >= 0:
 		var rect := board.cell_rect(selected_cell)
 		draw_style_box(_select_style, rect)
-		_draw_brackets(rect.grow(-6.0))
-
-
-func _draw_brackets(r: Rect2) -> void:
-	var arm := 14.0
-	var col := GridStyle.ZHU
-	var tl := r.position
-	var tr := Vector2(r.end.x, r.position.y)
-	var bl := Vector2(r.position.x, r.end.y)
-	var br := r.end
-	draw_line(tl, tl + Vector2(arm, 0), col, 3.0)
-	draw_line(tl, tl + Vector2(0, arm), col, 3.0)
-	draw_line(tr, tr + Vector2(-arm, 0), col, 3.0)
-	draw_line(tr, tr + Vector2(0, arm), col, 3.0)
-	draw_line(bl, bl + Vector2(arm, 0), col, 3.0)
-	draw_line(bl, bl + Vector2(0, -arm), col, 3.0)
-	draw_line(br, br + Vector2(-arm, 0), col, 3.0)
-	draw_line(br, br + Vector2(0, -arm), col, 3.0)
+		GridStyle.draw_brackets(self, rect.grow(-6.0))

@@ -1,11 +1,12 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene format=3 uid="uid://fpthuserjfhp"]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
-[ext_resource type="Script" path="res://scripts/map/map_board.gd" id="2_board"]
-[ext_resource type="Script" path="res://scripts/map/demo_units.gd" id="3_units"]
-[ext_resource type="Script" path="res://scripts/map/board_overlay.gd" id="4_overlay"]
-[ext_resource type="Script" path="res://scripts/ui/game_hud.gd" id="5_hud"]
-[ext_resource type="Shader" path="res://shaders/field_bg.gdshader" id="6_bg_shader"]
+[ext_resource type="Script" uid="uid://b8f45iqrksuyj" path="res://scripts/main.gd" id="1_main"]
+[ext_resource type="Script" uid="uid://c6pp8e0jcup4w" path="res://scripts/map/map_board.gd" id="2_board"]
+[ext_resource type="Script" uid="uid://d4g0caeih20hd" path="res://scripts/map/demo_units.gd" id="3_units"]
+[ext_resource type="Script" uid="uid://xghjynfdjtn7" path="res://scripts/map/board_overlay.gd" id="4_overlay"]
+[ext_resource type="Script" uid="uid://b1xqlj5bqmhoi" path="res://scripts/ui/hud.gd" id="5_hud"]
+[ext_resource type="Shader" uid="uid://dplvgma0gbjc3" path="res://shaders/field_bg.gdshader" id="6_bg_shader"]
+[ext_resource type="Script" uid="uid://d3o24vco3vtwd" path="res://scripts/map/spawn_marks.gd" id="7_spawns"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_bg"]
 shader = ExtResource("6_bg_shader")
@@ -14,13 +15,13 @@ shader_parameter/drift_speed = 0.18
 shader_parameter/blur_spread = 0.004
 shader_parameter/contrast = 0.85
 
-[node name="Main" type="Node2D"]
+[node name="Main" type="Node2D" unique_id=1719627071]
 script = ExtResource("1_main")
 
-[node name="BGLayer" type="CanvasLayer" parent="."]
+[node name="BGLayer" type="CanvasLayer" parent="." unique_id=1867066248]
 layer = -10
 
-[node name="BG" type="ColorRect" parent="BGLayer"]
+[node name="BG" type="ColorRect" parent="BGLayer" unique_id=1597182877]
 material = SubResource("ShaderMaterial_bg")
 anchors_preset = 15
 anchor_right = 1.0
@@ -29,18 +30,21 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 
-[node name="Board" type="Node2D" parent="."]
+[node name="Board" type="Node2D" parent="." unique_id=1259649282]
 script = ExtResource("2_board")
 
-[node name="Units" type="Node2D" parent="Board"]
+[node name="SpawnMarks" type="Node2D" parent="Board" unique_id=528431210]
+script = ExtResource("7_spawns")
+
+[node name="Units" type="Node2D" parent="Board" unique_id=1255349050]
 script = ExtResource("3_units")
 
-[node name="Overlay" type="Node2D" parent="Board"]
+[node name="Overlay" type="Node2D" parent="Board" unique_id=1069657664]
 script = ExtResource("4_overlay")
 
-[node name="HUD" type="CanvasLayer" parent="."]
+[node name="HUD" type="CanvasLayer" parent="." unique_id=983699926]
 
-[node name="HudRoot" type="Control" parent="HUD"]
+[node name="HudRoot" type="Control" parent="HUD" unique_id=514053856]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0

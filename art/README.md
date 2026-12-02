@@ -16,8 +16,11 @@
 | `tile/pao_attack.png` | **炮的攻击横条**：360 × 72，5 帧并排，只有「包」（蓄力 / 被拍 / 爆炸 / 冒烟 / 烟散），攻击时代替文字层 |
 | `tile/<字>_weapon.png` | **兵器层**（民 = 锄头、兵 = 矛、弓 = 箭、炮 = 火字旁、士 = 剑、将 = 令旗），备案的弩 = 弩箭：带 1 px 白描边，动作时单独动 |
 | `tile/tile_bing.png` | 合成图（纸底 + 米字格 + 文字），留档 / 单图用途；游戏读上面三张 |
-| `ui/hp_bar_bg.png` | **血条底**：60 × 9，外圆角 4；珊瑚红 `#c4574a` + 1 px 白内线 + 1 px 墨外廓 |
-| `ui/hp_bar_fill.png` | **血条盖**：56 × 5，圆角 2；青玉绿 `#5fc08a`，游戏里按血量裁宽 |
+| `ui/hp_bar_bg.png` | **血条底**：52 × 7，硬边像素圆角 3；珊瑚红 `#c4574a` + 1 px 白内线 + 1 px 墨外廓 |
+| `ui/hp_bar_fill.png` | **血条盖**：48 × 3，圆角 1；青玉绿 `#5fc08a`，游戏里按血量裁宽 |
+| `ui/btn_paper*.png` | **普通按钮贴纸**：96 × 64 圆润歪边；`_hover` 描朱、`_pressed` 压深。九宫 margin 20 |
+| `ui/btn_zhu*.png` | **主按钮贴纸**：同上，朱底（征兵 / 继续） |
+| `ui/panel_doodle.png` | **面板贴纸**：128 × 96 半透纸色歪边，波次牌 / 设置面板 / 征兵栏外壳 |
 | `px/<字>.png` | 光字版（民 / 兵 / 弓 / 炮 / 士 / 将 + 备案的弩），48 × 56，不带格、不带白边 |
 | `tile_preview.png` | 6× 大图 |
 
@@ -58,6 +61,19 @@
 
 **等级记号（朱菱）不归美术**：字块上沿 1–3 枚 5 px 朱色菱形由代码画，不需要为二级 / 三级出新的 tile 或新帧。见 `.docs/DESIGN.md` §2.25。
 
+## 特效帧
+
+| 文件 | 说明 |
+|---|---|
+| `fx/spawn_mark.png` | **敌方出生点**：704 × 88，8 帧简单涂鸦传送阵（同心歪圆脉冲）；白描边；**不垫白底格**；10 fps。生成：`python art/tools/build_spawn_mark.py` |
+
+## 地图装饰
+
+| 文件 | 说明 |
+|---|---|
+| `map/gate_source_*.png` | **城门 AI 涂鸦源图**（完好 / 裂纹 / 破损），透明底 |
+| `map/gate.png` | **城门贴纸**：264 × 88，3 帧；AI 生图抠透明后缩到 88；**不垫白底格**，边长 ≤ 格面；血条在贴纸正下方。生成：`python art/tools/build_gate.py` |
+
 ## 给 Godot 的镜像
 
 `game/art/tile/` 是引擎真正读的那一份（`res://` 只能读工程内文件）。
@@ -81,6 +97,16 @@ python art/tools/build_tile.py
 
 # 3. 城门血条素材 → ui/hp_bar_bg.png、ui/hp_bar_fill.png
 python art/tools/build_hp_bar.py
+
+# 3b. HUD 涂鸦按钮 / 面板
+python art/tools/build_ui_doodle.py
+
+# 3c. 敌方出生点涂鸦动画 → fx/spawn_mark.png
+python art/tools/build_spawn_mark.py
+
+# 3d. 城门三档 → map/gate.png
+python art/tools/build_gate.py
+
 
 # 4. 收进 Aseprite 文件（写入 5 色板）
 & "G:\Study\Aseprite-v1.3.18.5-Source\build\bin\aseprite.exe" -b --script art/tools/package_tile.lua

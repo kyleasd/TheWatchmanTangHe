@@ -1,30 +1,33 @@
-"""血条素材：两端圆角的横条，珊瑚红打底、青玉绿覆盖、白内线 + 墨外廓。
+"""城门血条：硬边像素圆角横条（矮版，收进格内）。
 
 输出：
-    art/ui/hp_bar_bg.png    60 × 9   底条：1 px 墨外廓 + 1 px 白内线 + 珊瑚红芯
-    art/ui/hp_bar_fill.png  56 × 5   覆盖条（青玉绿），圆角 R=2，游戏里按血量裁宽
+    art/ui/hp_bar_bg.png    52 × 7   珊瑚红底 + 1 px 白内线 + 1 px 墨外廓
+    art/ui/hp_bar_fill.png  48 × 3   青玉绿盖，圆角 1，游戏里按血量裁宽
 
 用法：python art/tools/build_hp_bar.py
 """
 
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "art" / "ui"
+DOCS = ROOT / ".docs" / "preview"
 OUT.mkdir(parents=True, exist_ok=True)
+DOCS.mkdir(parents=True, exist_ok=True)
 
-INK = (31, 27, 22)        # 墨：外廓
-WHITE = (255, 255, 255)   # 纯白：内线
-RED = (196, 87, 74)       # 珊瑚红：空血底
-GREEN = (95, 192, 138)    # 青玉绿：满血盖
+INK = (31, 27, 22, 255)
+WHITE = (255, 255, 255, 255)
+RED = (196, 87, 74, 255)
+GREEN = (95, 192, 138, 255)
+PAPER = (239, 230, 210, 255)
 
-W, H, R = 60, 9, 4        # 外廓圆角 4
-FW, FH, FR = W - 4, H - 4, 2
+W, H, R = 52, 7, 3
+FW, FH, FR = W - 4, H - 4, 1  # 48 × 3
 
 
-def rounded_mask(w, h, radius):
+def rounded_mask(w: int, h: int, radius: int) -> list[list[bool]]:
     m = [[False] * w for _ in range(h)]
     for y in range(h):
         for x in range(w):
@@ -36,9 +39,9 @@ def rounded_mask(w, h, radius):
     return m
 
 
-def boundary(mask):
+def boundary(mask: list[list[bool]]) -> set[tuple[int, int]]:
     h, w = len(mask), len(mask[0])
-    pts = set()
+    pts: set[tuple[int, int]] = set()
     for y in range(h):
         for x in range(w):
             if not mask[y][x]:
@@ -54,9 +57,7 @@ def boundary(mask):
 def main() -> None:
     outer = rounded_mask(W, H, R)
     ink_edge = boundary(outer)
-
-    # 白内线：外廓内缩 1 px 的圆角(3)外形
-    inner = rounded_mask(W - 2, H - 2, 3)
+    inner = rounded_mask(W - 2, H - 2, max(1, R - 1))
     white_edge = boundary(inner)
 
     bg = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -65,25 +66,48 @@ def main() -> None:
         for x in range(W):
             if not outer[y][x]:
                 continue
-            px[x, y] = (INK if (x, y) in ink_edge else RED) + (255,)
+            px[x, y] = INK if (x, y) in ink_edge else RED
     for y in range(H - 2):
         for x in range(W - 2):
             if inner[y][x] and (x, y) in white_edge:
-                px[1 + x, 1 + y] = WHITE + (255,)
-    bg.save(OUT / "hp_bar_bg.png")
+                px[1 + x, 1 + y] = WHITE
 
-    # 覆盖条：圆角石绿，游戏里按血量裁宽
     fmask = rounded_mask(FW, FH, FR)
     fill = Image.new("RGBA", (FW, FH), (0, 0, 0, 0))
     fp = fill.load()
     for y in range(FH):
         for x in range(FW):
             if fmask[y][x]:
-                fp[x, y] = GREEN + (255,)
+                fp[x, y] = GREEN
+
+    bg.save(OUT / "hp_bar_bg.png")
     fill.save(OUT / "hp_bar_fill.png")
 
-    print(f"hp_bar_bg.png   {bg.size}  外圆角 {R}：1px 墨外廓 + 1px 白内线，底 {RED}")
-    print(f"hp_bar_fill.png {fill.size}  圆角 {FR}，覆盖色 {GREEN}")
+    scale = 8
+    fracs = [1.0, 0.75, 0.5, 0.3, 0.1, 0.0]
+    gap, pad = 16, 20
+    cell_w = W * scale + gap
+    sheet = Image.new(
+        "RGBA",
+        (pad * 2 + cell_w * len(fracs) - gap, pad * 2 + H * scale + 36),
+        PAPER,
+    )
+    draw = ImageDraw.Draw(sheet)
+    big_bg = bg.resize((W * scale, H * scale), Image.NEAREST)
+    big_fill = fill.resize((FW * scale, FH * scale), Image.NEAREST)
+    for i, f in enumerate(fracs):
+        x = pad + i * cell_w
+        y = pad
+        sheet.paste(big_bg, (x, y), big_bg)
+        w = max(0, int(round(FW * f)))
+        if w > 0:
+            crop = big_fill.crop((0, 0, w * scale, FH * scale))
+            sheet.paste(crop, (x + 2 * scale, y + 2 * scale), crop)
+        draw.text((x + W * scale // 2 - 12, y + H * scale + 10), f"{int(f * 100)}%", fill=INK[:3])
+    sheet.save(DOCS / "hp_bar_pixel.png")
+
+    print(f"hp_bar_bg.png   {bg.size}  compact pixel capsule")
+    print(f"hp_bar_fill.png {fill.size}  green cover")
 
 
 if __name__ == "__main__":

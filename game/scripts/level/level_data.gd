@@ -38,10 +38,12 @@ var gate_hp := 50.0
 var gate_hp_max := 50.0
 var routes: Dictionary = {}          ## name -> Array[Vector2i]
 var route_cells: Dictionary = {}     ## Vector2i -> true（任意路线经过的格）
+var spawn_cells: Dictionary = {}     ## Vector2i -> true（各路线起点 = 敌方出生点）
 var start_silver := 0
 var start_villagers := 0
 var start_fangs: Array = []
 var general_cell := Vector2i(-1, -1)
+var wave_total := 12                 ## 守满这么多波即胜；波表到位后改由波表长度给出
 
 ## 旧截图 / HUD 兼容
 var gates: Array = []
@@ -76,7 +78,10 @@ func _parse(data: Dictionary) -> void:
 		if line.length() != cols:
 			push_warning("LevelData: terrain 第 %d 行长度 %d ≠ cols %d" % [y, line.length(), cols])
 		for x in cols:
-			var ch := line.substr(x, 1) if x < line.length() else "."
+			var ch := line.substr(x, 1) if x < line.length() else " "
+			# 空格 = 这一格不存在（出生点 / 城门可以凸出棋盘）
+			if ch == " ":
+				continue
 			kinds[Vector2i(x, y)] = CHAR_KIND.get(ch, LAND)
 
 	gates.clear()
@@ -98,6 +103,7 @@ func _parse(data: Dictionary) -> void:
 
 	routes.clear()
 	route_cells.clear()
+	spawn_cells.clear()
 	var raw_routes: Dictionary = data.get("routes", {})
 	for key in raw_routes.keys():
 		var pts: Array = []
@@ -110,6 +116,8 @@ func _parse(data: Dictionary) -> void:
 			if k != BEACH and k != WATER and k != GATE:
 				kinds[p] = ROAD
 		routes[str(key)] = pts
+		if not pts.is_empty():
+			spawn_cells[pts[0]] = true
 
 	var start: Dictionary = data.get("start", {})
 	start_silver = int(start.get("silver", 0))
@@ -120,10 +128,11 @@ func _parse(data: Dictionary) -> void:
 	var gj: Array = start.get("general_cell", [-1, -1])
 	if gj.size() >= 2:
 		general_cell = Vector2i(int(gj[0]), int(gj[1]))
+	wave_total = int(data.get("wave_total", 12))
 
 
 func has_cell(c: Vector2i) -> bool:
-	return c.x >= 0 and c.y >= 0 and c.x < cols and c.y < rows
+	return kinds.has(c)
 
 
 func kind_at(c: Vector2i) -> String:
@@ -138,6 +147,10 @@ func gate_hp_ratio() -> float:
 
 func is_route_cell(c: Vector2i) -> bool:
 	return route_cells.has(c)
+
+
+func is_spawn_cell(c: Vector2i) -> bool:
+	return spawn_cells.has(c)
 
 
 func is_walkable(c: Vector2i) -> bool:
@@ -160,7 +173,9 @@ func describe(c: Vector2i) -> String:
 	if not has_cell(c):
 		return ""
 	var label := ""
-	if is_route_cell(c):
+	if is_spawn_cell(c):
+		label = "敌方出生点"
+	elif is_route_cell(c):
 		label = "进攻路线（不可摆守方）"
 	else:
 		match kind_at(c):

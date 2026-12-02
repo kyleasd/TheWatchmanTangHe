@@ -13,6 +13,13 @@ ROOT = Path(__file__).resolve().parents[2]
 SOURCES = [
     (ROOT / "art" / "tile", ROOT / "game" / "art" / "tile", set()),
     (ROOT / "art" / "ui", ROOT / "game" / "art" / "ui", set()),
+    # spawn_source_*.png 是 AI 源稿，不进引擎
+    (ROOT / "art" / "fx", ROOT / "game" / "art" / "fx", {
+        "spawn_source_0.png", "spawn_source_1.png", "spawn_source_2.png",
+        "spawn_source_3.png", "spawn_source_4.png", "spawn_source_5.png",
+    }),
+    # 城门只同步游戏用横条；gate_source*.png 是 AI 源稿，不进引擎
+    (ROOT / "art" / "map", ROOT / "game" / "art" / "map", {"gate_source.png", "gate_source_0.png", "gate_source_1.png", "gate_source_2.png", "gate_source.jpg"}),
 ]
 
 
